@@ -1,0 +1,7 @@
+# 머신 종속 설정 (절대경로 포함)
+.claude/
+
+# OS
+Thumbs.db
+desktop.ini
+.DS_Store

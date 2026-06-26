@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>체스 PGN 리뷰</title>
+<style>
+  :root {
+    --bg: #1f2125;
+    --panel: #2a2d32;
+    --panel2: #33373d;
+    --text: #e8eaed;
+    --muted: #9aa0a6;
+    --light: #ebecd0;
+    --dark: #739552;
+    --accent: #4a90d9;
+    --best: #95bb4a;
+    --excellent: #96bc4b;
+    --good: #a3b85c;
+    --inacc: #f0c15c;
+    --mistake: #e8954a;
+    --blunder: #d3554f;
+    --book: #9aa0a6;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", Roboto, "Malgun Gothic", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+  }
+  .app {
+    display: flex;
+    gap: 18px;
+    padding: 18px;
+    max-width: 1200px;
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 12px; }
+
+  /* ---- left: board ---- */
+  .left { display: flex; flex-direction: column; gap: 10px; }
+  .boardwrap { display: flex; gap: 8px; align-items: stretch; }
+  .evalbar {
+    width: 22px; border-radius: 4px; overflow: hidden;
+    background: #2b2b2b; position: relative; flex-shrink: 0;
+    border: 1px solid #444;
+  }
+  .evalbar .white { position: absolute; bottom: 0; left: 0; right: 0; background: #f4f4f4; transition: height .25s; height: 50%; }
+  .evalbar .num {
+    position: absolute; left: 0; right: 0; text-align: center;
+    font-size: 10px; font-weight: 700; z-index: 2;
+  }
+  .evalbar .num.top { top: 2px; color: #ddd; }
+  .evalbar .num.bot { bottom: 2px; color: #333; }
+
+  .board {
+    position: relative;
+    width: 480px; height: 480px;
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    grid-template-rows: repeat(8, 1fr);
+    border-radius: 6px; overflow: hidden;
+    user-select: none;
+  }
+  .sq { position: relative; display: flex; align-items: center; justify-content: center; }
+  .sq.light { background: var(--light); }
+  .sq.dark { background: var(--dark); }
+  .sq .piece { font-size: 46px; line-height: 1; cursor: default; }
+  .sq .piece.w { color: #fff; text-shadow: 0 0 1px #000, 0 1px 2px rgba(0,0,0,.6); }
+  .sq .piece.b { color: #3a3a3a; text-shadow: 0 0 1px #000; }
+  .sq.hl-from::after, .sq.hl-to::after {
+    content: ""; position: absolute; inset: 0; background: rgba(255,213,79,.45);
+  }
+  .sq .coord { position: absolute; font-size: 10px; font-weight: 700; opacity: .65; }
+  .sq .coord.file { right: 3px; bottom: 1px; }
+  .sq .coord.rank { left: 3px; top: 1px; }
+  .badge {
+    position: absolute; top: -8px; right: -8px; width: 22px; height: 22px;
+    border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 800; color: #fff; z-index: 3;
+    box-shadow: 0 1px 3px rgba(0,0,0,.5);
+  }
+  .arrow { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+
+  .nav { display: flex; gap: 6px; justify-content: center; }
+  button {
+    background: var(--panel2); color: var(--text); border: 1px solid #444;
+    border-radius: 6px; padding: 8px 12px; cursor: pointer; font-size: 14px;
+  }
+  button:hover { background: #3c4047; }
+  button:disabled { opacity: .4; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); font-weight: 600; }
+  button.primary:hover { background: #5a9ee0; }
+
+  /* ---- right: panel ---- */
+  .right { flex: 1; min-width: 320px; display: flex; flex-direction: column; gap: 12px; }
+  .card { background: var(--panel); border-radius: 8px; padding: 12px; }
+  textarea {
+    width: 100%; min-height: 110px; background: #1b1d20; color: var(--text);
+    border: 1px solid #444; border-radius: 6px; padding: 8px; font-family: monospace;
+    font-size: 12px; resize: vertical;
+  }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .row label { font-size: 13px; color: var(--muted); }
+  select { background: #1b1d20; color: var(--text); border: 1px solid #444; border-radius: 6px; padding: 6px; }
+
+  .progress { height: 6px; background: #1b1d20; border-radius: 4px; overflow: hidden; display: none; }
+  .progress.show { display: block; }
+  .progress > div { height: 100%; width: 0; background: var(--accent); transition: width .15s; }
+  .status { font-size: 12px; color: var(--muted); min-height: 16px; }
+
+  .summary { display: flex; gap: 10px; }
+  .sidecol { flex: 1; }
+  .sidecol h3 { margin: 0 0 6px; font-size: 14px; }
+  .acc { font-size: 26px; font-weight: 800; }
+  .acc.small { font-size: 14px; }
+  .counts { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-size: 12px; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+
+  .moves { max-height: 360px; overflow-y: auto; font-size: 13px; line-height: 1.7; }
+  .moverow { display: flex; align-items: baseline; }
+  .moveno { width: 34px; color: var(--muted); flex-shrink: 0; text-align: right; padding-right: 6px; }
+  .ply {
+    cursor: pointer; padding: 1px 6px; border-radius: 4px; margin-right: 4px;
+    display: inline-flex; align-items: center; gap: 4px; min-width: 64px;
+  }
+  .ply:hover { background: #3c4047; }
+  .ply.active { background: var(--accent); color: #fff; }
+  .ply .glyph { font-weight: 800; }
+  .bestline { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .bestline b { color: var(--text); }
+  .hidden { display: none; }
+  a.link { color: var(--accent); }
+  .legend { font-size: 11px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- LEFT -->
+  <div class="left">
+    <div>
+      <h1>♟ 체스 PGN 리뷰</h1>
+      <div class="sub">Stockfish 브라우저 분석 · 서버 불필요</div>
+    </div>
+    <div class="boardwrap">
+      <div class="evalbar" id="evalbar">
+        <div class="num top" id="evalTop"></div>
+        <div class="white" id="evalWhite"></div>
+        <div class="num bot" id="evalBot"></div>
+      </div>
+      <div class="board" id="board"></div>
+    </div>
+    <div class="nav">
+      <button id="btnFlip" title="보드 뒤집기">⇅</button>
+      <button id="btnFirst">⏮</button>
+      <button id="btnPrev">◀</button>
+      <button id="btnNext">▶</button>
+      <button id="btnLast">⏭</button>
+    </div>
+    <div class="card" id="moveInfo" style="font-size:13px;">
+      <span class="status">PGN을 불러오고 “분석 시작”을 누르세요.</span>
+    </div>
+  </div>
+
+  <!-- RIGHT -->
+  <div class="right">
+    <div class="card">
+      <div class="row" style="justify-content:space-between;">
+        <strong>PGN 입력</strong>
+        <div class="row">
+          <input type="file" id="fileInput" accept=".pgn,.txt" class="hidden" />
+          <button id="btnFile">📂 파일 열기</button>
+          <button id="btnSample">예시</button>
+        </div>
+      </div>
+      <textarea id="pgnInput" placeholder="여기에 PGN을 붙여넣거나 파일을 여세요."></textarea>
+      <div class="row" style="margin-top:8px; justify-content:space-between;">
+        <div class="row">
+          <button id="btnLoad" class="primary">불러오기</button>
+          <label>분석 깊이</label>
+          <select id="depth">
+            <option>8</option><option>10</option><option selected>12</option>
+            <option>14</option><option>16</option><option>18</option>
+          </select>
+        </div>
+        <button id="btnAnalyze" class="primary" disabled>분석 시작</button>
+      </div>
+      <div class="progress" id="progress"><div id="progressBar"></div></div>
+      <div class="status" id="engineStatus">엔진 준비 중…</div>
+    </div>
+
+    <div class="card hidden" id="summaryCard">
+      <div class="row" id="players" style="justify-content:space-between; margin-bottom:8px;"></div>
+      <div class="summary">
+        <div class="sidecol" id="sumWhite"></div>
+        <div class="sidecol" id="sumBlack"></div>
+      </div>
+      <div class="legend">
+        <span><span class="dot" style="background:var(--best)"></span>베스트</span>
+        <span><span class="dot" style="background:var(--good)"></span>좋음</span>
+        <span><span class="dot" style="background:var(--inacc)"></span>부정확 ?!</span>
+        <span><span class="dot" style="background:var(--mistake)"></span>실수 ?</span>
+        <span><span class="dot" style="background:var(--blunder)"></span>블런더 ??</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <strong>수순</strong>
+      <div class="moves" id="moves"></div>
+      <div class="bestline" id="bestLine"></div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1/+esm';
+
+/* ============ 상태 ============ */
+let game = null;
+let fens = [];          // 각 ply 위치의 FEN (0 = 시작 위치)
+let movesV = [];        // verbose 수순
+let scores = [];        // 각 위치의 평가(수를 둘 쪽 관점, cp). mate는 큰 cp로 환산
+let bestmoves = [];     // 각 위치의 베스트무브 uci
+let pliesAnno = [];     // 각 ply(수)의 분류 결과
+let cur = 0;            // 현재 보고 있는 ply 인덱스 (0..fens.length-1)
+let flipped = false;
+let analyzed = false;
+
+/* ============ 보드 렌더 ============ */
+const boardEl = document.getElementById('board');
+const PIECE = { k:'♚', q:'♛', r:'♜', b:'♝', n:'♞', p:'♟' };
+
+function renderBoard(fen, fromTo, badge) {
+  boardEl.innerHTML = '';
+  const arr = new Chess(fen).board(); // [rank8..rank1][fileA..H]
+  const ranks = flipped ? [...Array(8).keys()] : [...Array(8).keys()].reverse(); // row index of arr (0=rank8)
+  // We iterate display rows top->bottom
+  const rows = flipped ? [...Array(8).keys()].reverse() : [...Array(8).keys()]; // arr index per display row
+  const cols = flipped ? [...Array(8).keys()].reverse() : [...Array(8).keys()];
+  for (const r of rows) {
+    for (const c of cols) {
+      const sq = document.createElement('div');
+      const file = 'abcdefgh'[c];
+      const rank = 8 - r;
+      const name = file + rank;
+      const isLight = (r + c) % 2 === 0;
+      sq.className = 'sq ' + (isLight ? 'light' : 'dark');
+      sq.dataset.square = name;
+      const p = arr[r][c];
+      if (p) {
+        const span = document.createElement('span');
+        span.className = 'piece ' + p.color;
+        span.textContent = PIECE[p.type];
+        sq.appendChild(span);
+      }
+      if (fromTo) {
+        if (name === fromTo.from) sq.classList.add('hl-from');
+        if (name === fromTo.to) {
+          sq.classList.add('hl-to');
+          if (badge) {
+            const b = document.createElement('div');
+            b.className = 'badge';
+            b.style.background = badge.color;
+            b.textContent = badge.glyph;
+            b.title = badge.label;
+            sq.appendChild(b);
+          }
+        }
+      }
+      // coordinates on edge squares
+      const lastRow = flipped ? r === 7 : r === 0; // bottom display row
+      const firstCol = flipped ? c === 7 : c === 0;
+      if (lastRow) {
+        const co = document.createElement('span');
+        co.className = 'coord file'; co.textContent = file;
+        co.style.color = isLight ? '#777' : '#cdd6b0';
+        sq.appendChild(co);
+      }
+      if (firstCol) {
+        const co = document.createElement('span');
+        co.className = 'coord rank'; co.textContent = rank;
+        co.style.color = isLight ? '#777' : '#cdd6b0';
+        sq.appendChild(co);
+      }
+      boardEl.appendChild(sq);
+    }
+  }
+}
+
+/* ============ 평가바 ============ */
+function mateToCp(mate) { return mate > 0 ? 100000 - mate * 100 : -100000 - mate * 100; }
+function cpToWhite(idx) {
+  // scores[idx]는 해당 위치에서 둘 쪽 관점. 백 관점으로 변환
+  if (scores[idx] === undefined || scores[idx] === null) return null;
+  const sideW = fens[idx].split(' ')[1] === 'w';
+  return sideW ? scores[idx] : -scores[idx];
+}
+function fmtEval(cpWhite) {
+  if (cpWhite === null) return '';
+  if (Math.abs(cpWhite) >= 90000) {
+    const m = Math.round((100000 - Math.abs(cpWhite)) / 100);
+    return (cpWhite > 0 ? '+M' : '-M') + m;
+  }
+  const v = (cpWhite / 100).toFixed(1);
+  return (cpWhite > 0 ? '+' : '') + v;
+}
+function updateEvalBar(idx) {
+  const cp = cpToWhite(idx);
+  const whiteEl = document.getElementById('evalWhite');
+  const topEl = document.getElementById('evalTop');
+  const botEl = document.getElementById('evalBot');
+  if (cp === null) { whiteEl.style.height = '50%'; topEl.textContent=''; botEl.textContent=''; return; }
+  // sigmoid -> 백 우세 비율
+  const pct = 1 / (1 + Math.exp(-0.004 * cp)); // 0..1 백 관점
+  whiteEl.style.height = (pct * 100).toFixed(1) + '%';
+  const txt = fmtEval(cp);
+  if (cp >= 0) { botEl.textContent = txt; topEl.textContent = ''; }
+  else { topEl.textContent = txt; botEl.textContent = ''; }
+}
+
+/* ============ 분류 ============ */
+const CLASS = {
+  best:      { label:'베스트',  glyph:'★', color:'var(--best)' },
+  excellent: { label:'훌륭함',  glyph:'✓', color:'var(--excellent)' },
+  good:      { label:'좋음',    glyph:'✓', color:'var(--good)' },
+  inaccuracy:{ label:'부정확',  glyph:'?!', color:'var(--inacc)' },
+  mistake:   { label:'실수',    glyph:'?',  color:'var(--mistake)' },
+  blunder:   { label:'블런더',  glyph:'??', color:'var(--blunder)' },
+};
+function classify(cpl, isBest) {
+  if (isBest || cpl <= 10) return 'best';
+  if (cpl <= 25) return 'excellent';
+  if (cpl <= 50) return 'good';
+  if (cpl <= 100) return 'inaccuracy';
+  if (cpl <= 200) return 'mistake';
+  return 'blunder';
+}
+function winPct(cp) { return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1); }
+function moveAccuracy(beforeWin, afterWin) {
+  const a = 103.1668 * Math.exp(-0.04354 * (beforeWin - afterWin)) - 3.1669;
+  return Math.max(0, Math.min(100, a));
+}
+
+/* ============ PGN 불러오기 ============ */
+// PGN 앞뒤에 붙은 군더더기(한글 설명, 공유 문구 등)를 제거
+function cleanPgn(raw) {
+  let s = raw.replace(/\r/g, '').trim();
+  const tagIdx = s.indexOf('[');                 // 헤더 시작
+  const moveIdx = s.search(/\d+\s*\.\s*\S/);      // 첫 수 번호(예: "1.")
+  if (tagIdx >= 0 && (moveIdx < 0 || tagIdx <= moveIdx)) {
+    s = s.slice(tagIdx);                          // 헤더가 있으면 '['부터
+  } else if (moveIdx >= 0) {
+    s = s.slice(moveIdx);                         // 헤더 없으면 첫 수부터
+  }
+  return s;
+}
+function loadPgn(pgn, silent = false) {
+  if (!pgn || !pgn.trim()) return false;
+  const cleaned = cleanPgn(pgn);
+  const g = new Chess();
+  try {
+    g.loadPgn(cleaned, { sloppy: true });
+  } catch (e) {
+    if (!silent) alert('PGN을 읽을 수 없습니다: ' + e.message);
+    return false;
+  }
+  movesV = g.history({ verbose: true });
+  if (movesV.length === 0) { if (!silent) alert('수가 없는 PGN입니다.'); return false; }
+  game = g;
+  fens = [movesV[0].before];
+  for (const m of movesV) fens.push(m.after);
+  scores = new Array(fens.length).fill(null);
+  bestmoves = new Array(fens.length).fill(null);
+  pliesAnno = new Array(movesV.length).fill(null);
+  analyzed = false;
+  cur = 0;
+  document.getElementById('summaryCard').classList.add('hidden');
+  document.getElementById('btnAnalyze').disabled = false; // 게임이 로드되면 활성화(엔진은 분석 시 대기)
+  renderPlayers(g.header());
+  renderMoves();
+  goTo(0);
+  document.querySelector('#moveInfo .status') && (document.querySelector('#moveInfo .status').textContent = `${movesV.length}수 로드됨 · “분석 시작”을 누르세요`);
+  return true;
+}
+
+function renderPlayers(h) {
+  const el = document.getElementById('players');
+  const w = h.White || '백';
+  const b = h.Black || '흑';
+  const res = h.Result || '*';
+  const ev = h.Event ? ` · ${h.Event}` : '';
+  el.innerHTML = `<span><b>⚪ ${w}</b> vs <b>⚫ ${b}</b></span><span style="color:var(--muted)">${res}${ev}</span>`;
+}
+
+/* ============ 수순 렌더 ============ */
+function renderMoves() {
+  const el = document.getElementById('moves');
+  el.innerHTML = '';
+  for (let i = 0; i < movesV.length; i += 2) {
+    const row = document.createElement('div');
+    row.className = 'moverow';
+    const no = document.createElement('span');
+    no.className = 'moveno';
+    no.textContent = (i / 2 + 1) + '.';
+    row.appendChild(no);
+    row.appendChild(makePly(i));
+    if (i + 1 < movesV.length) row.appendChild(makePly(i + 1));
+    el.appendChild(row);
+  }
+}
+function makePly(i) {
+  const ply = document.createElement('span');
+  ply.className = 'ply';
+  ply.dataset.ply = i + 1; // 위치 인덱스(=수 다음 위치)
+  const san = document.createElement('span');
+  san.textContent = movesV[i].san;
+  ply.appendChild(san);
+  const anno = pliesAnno[i];
+  if (anno) {
+    const g = document.createElement('span');
+    g.className = 'glyph';
+    g.style.color = CLASS[anno.cls].color;
+    g.textContent = CLASS[anno.cls].glyph;
+    ply.appendChild(g);
+  }
+  ply.onclick = () => goTo(i + 1);
+  return ply;
+}
+function highlightActivePly() {
+  document.querySelectorAll('.ply').forEach(p => p.classList.remove('active'));
+  if (cur > 0) {
+    const el = document.querySelector(`.ply[data-ply="${cur}"]`);
+    if (el) { el.classList.add('active'); el.scrollIntoView({ block:'nearest' }); }
+  }
+}
+
+/* ============ 네비게이션 ============ */
+function goTo(idx) {
+  cur = Math.max(0, Math.min(fens.length - 1, idx));
+  const fen = fens[cur];
+  let fromTo = null, badge = null;
+  if (cur > 0) {
+    const m = movesV[cur - 1];
+    fromTo = { from: m.from, to: m.to };
+    const anno = pliesAnno[cur - 1];
+    if (anno) badge = { glyph: CLASS[anno.cls].glyph, color: getColor(anno.cls), label: CLASS[anno.cls].label };
+  }
+  renderBoard(fen, fromTo, badge);
+  updateEvalBar(cur);
+  highlightActivePly();
+  renderMoveInfo();
+}
+function getColor(cls) {
+  const map = { best:'#95bb4a', excellent:'#96bc4b', good:'#a3b85c', inaccuracy:'#f0c15c', mistake:'#e8954a', blunder:'#d3554f' };
+  return map[cls];
+}
+function renderMoveInfo() {
+  const el = document.getElementById('moveInfo');
+  const bl = document.getElementById('bestLine');
+  if (cur === 0) {
+    el.innerHTML = '<span class="status">시작 위치</span>';
+    bl.innerHTML = '';
+    return;
+  }
+  const m = movesV[cur - 1];
+  const anno = pliesAnno[cur - 1];
+  const who = m.color === 'w' ? '⚪' : '⚫';
+  let html = `<b>${who} ${Math.ceil(cur/2)}. ${m.san}</b>`;
+  if (anno) {
+    const c = CLASS[anno.cls];
+    html += ` &nbsp;<span style="color:${getColor(anno.cls)};font-weight:700">${c.glyph} ${c.label}</span>`;
+    if (anno.cpl > 0 && anno.cls !== 'best') html += ` <span style="color:var(--muted)">(−${(anno.cpl/100).toFixed(2)})</span>`;
+  }
+  el.innerHTML = html;
+  // 베스트무브 제안 (이 수를 두기 직전 위치의 베스트)
+  if (anno && bestmoves[cur - 1] && anno.cls !== 'best') {
+    bl.innerHTML = `더 나은 수: <b>${anno.betterSan || uciPretty(bestmoves[cur-1])}</b>`;
+  } else {
+    bl.innerHTML = '';
+  }
+}
+function uciPretty(uci) { return uci ? uci.slice(0,2) + '→' + uci.slice(2,4) : ''; }
+
+/* ============ Stockfish 엔진 ============ */
+let engine = null;
+let engineReady = false;
+const statusEl = document.getElementById('engineStatus');
+
+function initEngine() {
+  try {
+    const wrapper = "importScripts('https://cdn.jsdelivr.net/npm/stockfish.js@10.0.2/stockfish.js');";
+    const blob = new Blob([wrapper], { type: 'application/javascript' });
+    engine = new Worker(URL.createObjectURL(blob));
+  } catch (e) {
+    statusEl.textContent = '엔진 로드 실패: ' + e.message + ' — 로컬 서버(예: python -m http.server)로 실행해 보세요.';
+    return;
+  }
+  engine.onerror = (e) => {
+    statusEl.textContent = '엔진 오류. 인터넷 연결 또는 로컬 서버 실행을 확인하세요.';
+  };
+  engine.onmessage = onEngineMessage;
+  send('uci');
+}
+
+let resolveReady = null;
+let curResolve = null;
+let lastScore = null;   // {cp, mate} 둘 쪽 관점
+let lastDepth = 0;
+
+function send(cmd) { engine.postMessage(cmd); }
+
+function onEngineMessage(e) {
+  const line = typeof e.data === 'string' ? e.data : '';
+  if (line === 'uciok') { send('isready'); return; }
+  if (line === 'readyok') {
+    if (!engineReady) {
+      engineReady = true;
+      statusEl.textContent = '엔진 준비 완료 ✓';
+      if (movesV.length) document.getElementById('btnAnalyze').disabled = false;
+    }
+    if (resolveReady) { const r = resolveReady; resolveReady = null; r(); }
+    return;
+  }
+  if (line.startsWith('info')) {
+    const dm = line.match(/ depth (\d+)/);
+    const sc = line.match(/score (cp|mate) (-?\d+)/);
+    if (dm) lastDepth = +dm[1];
+    if (sc) {
+      if (sc[1] === 'cp') lastScore = { cp: +sc[2], mate: null };
+      else lastScore = { cp: mateToCp(+sc[2]), mate: +sc[2] };
+    }
+    return;
+  }
+  if (line.startsWith('bestmove')) {
+    const bm = line.split(' ')[1];
+    if (curResolve) {
+      const r = curResolve; curResolve = null;
+      r({ score: lastScore ? lastScore.cp : 0, bestmove: bm });
+    }
+    return;
+  }
+}
+
+function ready() { return new Promise(r => { resolveReady = r; send('isready'); }); }
+function analyzePosition(fen, depth) {
+  return new Promise(resolve => {
+    let done = false;
+    curResolve = (v) => { if (done) return; done = true; clearTimeout(t); resolve(v); };
+    lastScore = null; lastDepth = 0;
+    // 엔진이 bestmove를 안 주는 경우(드물게) 대비한 타임아웃
+    const t = setTimeout(() => {
+      const r = curResolve; curResolve = null;
+      r({ score: lastScore ? lastScore.cp : 0, bestmove: null });
+    }, 15000);
+    send('position fen ' + fen);
+    send('go depth ' + depth);
+  });
+}
+
+/* ============ 분석 실행 ============ */
+async function runAnalysis() {
+  if (!movesV.length) { alert('먼저 PGN을 불러오세요.'); return; }
+  // 엔진이 아직 준비 안 됐으면 대기
+  if (!engineReady) {
+    if (!engine) { alert('체스 엔진을 불러오지 못했습니다. 인터넷 연결을 확인하거나 로컬 서버로 실행하세요.'); return; }
+    statusEl.textContent = '엔진 로딩 대기 중… (잠시 후 자동 시작)';
+    let waited = 0;
+    while (!engineReady && waited < 30000) { await new Promise(r => setTimeout(r, 300)); waited += 300; }
+    if (!engineReady) { statusEl.textContent = '엔진 로딩 실패. 새로고침하거나 로컬 서버로 실행하세요.'; return; }
+  }
+  const depth = +document.getElementById('depth').value;
+  const prog = document.getElementById('progress');
+  const bar = document.getElementById('progressBar');
+  prog.classList.add('show');
+  document.getElementById('btnAnalyze').disabled = true;
+  document.getElementById('btnLoad').disabled = true;
+
+  send('ucinewgame');
+  await ready();
+
+  const total = fens.length;
+  for (let i = 0; i < total; i++) {
+    statusEl.textContent = `분석 중… ${i + 1}/${total} (깊이 ${depth})`;
+    bar.style.width = ((i / total) * 100).toFixed(1) + '%';
+    // 종료 위치(체크메이트/무승부)는 엔진이 bestmove를 안 주므로 직접 처리
+    const pos = new Chess(fens[i]);
+    if (pos.isGameOver()) {
+      scores[i] = pos.isCheckmate() ? -100000 : 0; // 둘 쪽이 메이트당함 → 매우 불리
+      bestmoves[i] = null;
+    } else {
+      const res = await analyzePosition(fens[i], depth);
+      scores[i] = res.score;          // 둘 쪽 관점
+      bestmoves[i] = res.bestmove;
+    }
+    // 진행되는 동안 평가바 갱신(현재 위치면)
+    if (i === cur) updateEvalBar(cur);
+  }
+  bar.style.width = '100%';
+
+  // 분류 계산
+  for (let i = 0; i < movesV.length; i++) {
+    const before = scores[i];            // 두는 쪽 관점
+    const after = -scores[i + 1];        // 다음 위치는 상대 관점 → 부호 반전
+    const cpl = Math.max(0, before - after);
+    const played = movesV[i].from + movesV[i].to + (movesV[i].promotion || '');
+    const isBest = bestmoves[i] && bestmoves[i] === played;
+    const cls = classify(cpl, isBest);
+    // 더 나은 수의 SAN 계산
+    let betterSan = null;
+    if (!isBest && bestmoves[i]) {
+      try {
+        const tmp = new Chess(fens[i]);
+        const mv = tmp.move({ from: bestmoves[i].slice(0,2), to: bestmoves[i].slice(2,4), promotion: bestmoves[i].slice(4) || undefined });
+        if (mv) betterSan = mv.san;
+      } catch (_) {}
+    }
+    const bWin = winPct(before), aWin = winPct(after);
+    const acc = moveAccuracy(bWin, aWin);
+    pliesAnno[i] = { cls, cpl, betterSan, acc, color: movesV[i].color };
+  }
+
+  analyzed = true;
+  prog.classList.remove('show');
+  document.getElementById('btnAnalyze').disabled = false;
+  document.getElementById('btnLoad').disabled = false;
+  statusEl.textContent = '분석 완료 ✓';
+  renderMoves();
+  renderSummary();
+  goTo(cur);
+}
+
+/* ============ 요약 ============ */
+function renderSummary() {
+  const card = document.getElementById('summaryCard');
+  card.classList.remove('hidden');
+  for (const color of ['w', 'b']) {
+    const cnt = { best:0, excellent:0, good:0, inaccuracy:0, mistake:0, blunder:0 };
+    let accSum = 0, accN = 0;
+    pliesAnno.forEach(a => {
+      if (a && a.color === color) {
+        cnt[a.cls]++; accSum += a.acc; accN++;
+      }
+    });
+    const accuracy = accN ? (accSum / accN) : 0;
+    const el = document.getElementById(color === 'w' ? 'sumWhite' : 'sumBlack');
+    el.innerHTML = `
+      <h3>${color === 'w' ? '⚪ 백' : '⚫ 흑'}</h3>
+      <div class="acc">${accuracy.toFixed(1)}<span style="font-size:13px;color:var(--muted)">% 정확도</span></div>
+      <div class="counts">
+        ${countRow('베스트', cnt.best + cnt.excellent + cnt.good, 'var(--best)')}
+        ${countRow('부정확 ?!', cnt.inaccuracy, 'var(--inacc)')}
+        ${countRow('실수 ?', cnt.mistake, 'var(--mistake)')}
+        ${countRow('블런더 ??', cnt.blunder, 'var(--blunder)')}
+      </div>`;
+  }
+}
+function countRow(label, n, color) {
+  return `<span><span class="dot" style="background:${color}"></span>${label}</span><span style="text-align:right">${n}</span>`;
+}
+
+/* ============ 이벤트 ============ */
+const pgnInput = document.getElementById('pgnInput');
+document.getElementById('btnLoad').onclick = () => loadPgn(pgnInput.value);
+// 붙여넣기/입력 시 자동 불러오기 (오류는 조용히 무시)
+let loadTimer = null, lastLoaded = '';
+function autoLoad() {
+  clearTimeout(loadTimer);
+  loadTimer = setTimeout(() => {
+    const v = pgnInput.value.trim();
+    if (v && v !== lastLoaded && loadPgn(v, true)) lastLoaded = v;
+  }, 400);
+}
+pgnInput.addEventListener('input', autoLoad);
+pgnInput.addEventListener('paste', () => setTimeout(autoLoad, 0));
+document.getElementById('btnAnalyze').onclick = runAnalysis;
+document.getElementById('btnFlip').onclick = () => { flipped = !flipped; goTo(cur); };
+document.getElementById('btnFirst').onclick = () => goTo(0);
+document.getElementById('btnPrev').onclick = () => goTo(cur - 1);
+document.getElementById('btnNext').onclick = () => goTo(cur + 1);
+document.getElementById('btnLast').onclick = () => goTo(fens.length - 1);
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'TEXTAREA') return;
+  if (e.key === 'ArrowLeft') goTo(cur - 1);
+  if (e.key === 'ArrowRight') goTo(cur + 1);
+  if (e.key === 'ArrowUp') goTo(0);
+  if (e.key === 'ArrowDown') goTo(fens.length - 1);
+});
+document.getElementById('btnFile').onclick = () => document.getElementById('fileInput').click();
+document.getElementById('fileInput').onchange = e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    document.getElementById('pgnInput').value = reader.result;
+    loadPgn(reader.result);
+  };
+  reader.readAsText(f);
+};
+document.getElementById('btnSample').onclick = () => {
+  const sample = `[Event "예시 게임"]
+[White "Player A"]
+[Black "Player B"]
+[Result "1-0"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. b4 Bxb4 5. c3 Ba5 6. d4 exd4 7. O-O d3
+8. Qb3 Qf6 9. e5 Qg6 10. Re1 Nge7 11. Ba3 b5 12. Qxb5 Rb8 13. Qa4 Bb6
+14. Nbd2 Bb7 15. Ne4 Qf5 16. Bxd3 Qh5 17. Nf6+ gxf6 18. exf6 Rg8 19. Rad1 Qxf3
+20. Rxe7+ Nxe7 21. Qxd7+ Kxd7 22. Bf5+ Ke8 23. Bd7+ Kf8 24. Bxe7# 1-0`;
+  document.getElementById('pgnInput').value = sample;
+  loadPgn(sample);
+};
+
+/* ============ 시작 ============ */
+renderBoard(new Chess().fen(), null, null);
+initEngine();
+</script>
+</body>
+</html>
