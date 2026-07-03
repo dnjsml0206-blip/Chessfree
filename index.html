@@ -21,6 +21,7 @@
     --mistake: #e8954a;
     --blunder: #d3554f;
     --book: #9aa0a6;
+    --bsize: min(480px, calc(100vw - 72px));
   }
   * { box-sizing: border-box; }
   body {
@@ -60,34 +61,45 @@
 
   .board {
     position: relative;
-    width: 480px; height: 480px;
+    width: var(--bsize); height: auto; aspect-ratio: 1/1;
     display: grid;
     grid-template-columns: repeat(8, 1fr);
     grid-template-rows: repeat(8, 1fr);
     border-radius: 6px; overflow: hidden;
     user-select: none;
+    touch-action: manipulation;
   }
-  .sq { position: relative; display: flex; align-items: center; justify-content: center; }
+  .sq { position: relative; display: flex; align-items: center; justify-content: center; cursor: pointer; }
   .sq.light { background: var(--light); }
   .sq.dark { background: var(--dark); }
-  .sq .piece { font-size: 46px; line-height: 1; cursor: default; }
+  .sq .piece { font-size: calc(var(--bsize) / 10.5); line-height: 1; pointer-events: none; }
   .sq .piece.w { color: #fff; text-shadow: 0 0 1px #000, 0 1px 2px rgba(0,0,0,.6); }
   .sq .piece.b { color: #3a3a3a; text-shadow: 0 0 1px #000; }
   .sq.hl-from::after, .sq.hl-to::after {
-    content: ""; position: absolute; inset: 0; background: rgba(255,213,79,.45);
+    content: ""; position: absolute; inset: 0; background: rgba(255,213,79,.45); pointer-events: none;
   }
-  .sq .coord { position: absolute; font-size: 10px; font-weight: 700; opacity: .65; }
+  .sq.sel { outline: 3px solid rgba(255,213,79,.95); outline-offset: -3px; }
+  .sq .dot {
+    position: absolute; width: 30%; height: 30%; border-radius: 50%;
+    background: rgba(15,15,15,.28); pointer-events: none;
+  }
+  .sq .ring {
+    position: absolute; inset: 5%; border: 3px solid rgba(15,15,15,.35);
+    border-radius: 50%; pointer-events: none;
+  }
+  .sq .coord { position: absolute; font-size: 10px; font-weight: 700; opacity: .65; pointer-events: none; }
   .sq .coord.file { right: 3px; bottom: 1px; }
   .sq .coord.rank { left: 3px; top: 1px; }
   .badge {
     position: absolute; top: -8px; right: -8px; width: 22px; height: 22px;
     border-radius: 50%; display: flex; align-items: center; justify-content: center;
     font-size: 13px; font-weight: 800; color: #fff; z-index: 3;
-    box-shadow: 0 1px 3px rgba(0,0,0,.5);
+    box-shadow: 0 1px 3px rgba(0,0,0,.5); pointer-events: none;
   }
-  .arrow { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+  .arrow { position: absolute; inset: 0; pointer-events: none; z-index: 4; width: 100%; height: 100%; }
 
   .nav { display: flex; gap: 6px; justify-content: center; }
+  .hint { font-size: 11px; color: var(--muted); max-width: var(--bsize); text-align: center; align-self: center; }
   button {
     background: var(--panel2); color: var(--text); border: 1px solid #444;
     border-radius: 6px; padding: 8px 12px; cursor: pointer; font-size: 14px;
@@ -96,9 +108,13 @@
   button:disabled { opacity: .4; cursor: default; }
   button.primary { background: var(--accent); border-color: var(--accent); font-weight: 600; }
   button.primary:hover { background: #5a9ee0; }
+  button.mini { padding: 4px 9px; font-size: 12px; }
+
+  .varbanner { border: 1px solid var(--accent); background: #263140; }
+  .varbanner .vline { font-size: 13px; margin-top: 4px; line-height: 1.6; word-break: break-all; }
 
   /* ---- right: panel ---- */
-  .right { flex: 1; min-width: 320px; display: flex; flex-direction: column; gap: 12px; }
+  .right { flex: 1; min-width: 300px; display: flex; flex-direction: column; gap: 12px; }
   .card { background: var(--panel); border-radius: 8px; padding: 12px; }
   textarea {
     width: 100%; min-height: 110px; background: #1b1d20; color: var(--text);
@@ -118,7 +134,6 @@
   .sidecol { flex: 1; }
   .sidecol h3 { margin: 0 0 6px; font-size: 14px; }
   .acc { font-size: 26px; font-weight: 800; }
-  .acc.small { font-size: 14px; }
   .counts { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-size: 12px; }
   .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
 
@@ -132,11 +147,16 @@
   .ply:hover { background: #3c4047; }
   .ply.active { background: var(--accent); color: #fff; }
   .ply .glyph { font-weight: 800; }
-  .bestline { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .bestline { font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.6; }
   .bestline b { color: var(--text); }
   .hidden { display: none; }
-  a.link { color: var(--accent); }
   .legend { font-size: 11px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+
+  @media (max-width: 560px) {
+    .app { padding: 8px; gap: 10px; }
+    :root { --bsize: min(480px, calc(100vw - 52px)); }
+    .nav button { padding: 8px 10px; }
+  }
 </style>
 </head>
 <body>
@@ -162,6 +182,18 @@
       <button id="btnNext">▶</button>
       <button id="btnLast">⏭</button>
     </div>
+    <div class="hint">💡 보드의 기물을 탭하면 그 자리에서 직접 둬볼 수 있어요 — 자동으로 분기되고 한 번에 돌아옵니다</div>
+
+    <div class="card varbanner hidden" id="varBanner">
+      <div id="varTitle"></div>
+      <div class="vline" id="varLine"></div>
+      <div class="row" style="margin-top:8px">
+        <button class="mini" id="btnVarUndo">↶ 한 수 물리기</button>
+        <button class="mini hidden" id="btnVarStop">⏸ 정지</button>
+        <button class="mini primary" id="btnVarBack">← 원래 수순으로</button>
+      </div>
+    </div>
+
     <div class="card" id="moveInfo" style="font-size:13px;">
       <span class="status">PGN을 불러오고 “분석 시작”을 누르세요.</span>
     </div>
@@ -226,21 +258,36 @@ let fens = [];          // 각 ply 위치의 FEN (0 = 시작 위치)
 let movesV = [];        // verbose 수순
 let scores = [];        // 각 위치의 평가(수를 둘 쪽 관점, cp). mate는 큰 cp로 환산
 let bestmoves = [];     // 각 위치의 베스트무브 uci
+let pvs = [];           // 각 위치의 엔진 주선(PV) uci 배열
 let pliesAnno = [];     // 각 ply(수)의 분류 결과
 let cur = 0;            // 현재 보고 있는 ply 인덱스 (0..fens.length-1)
 let flipped = false;
 let analyzed = false;
 
+// 변화수(분기) 상태
+let mode = 'main';      // 'main' | 'var'
+let varChess = null;    // 변화수 보드
+let varMoves = [];      // 변화수에서 둔 수들 (verbose)
+let branchPly = 0;      // 분기한 위치 인덱스
+let selectedSq = null;  // 탭으로 선택한 칸
+let legalTargets = new Set();
+let varArrow = null;    // 변화수에서 엔진 응수 화살표
+let varEvalText = '';
+let varEvalToken = 0;
+let playTimer = null;   // 수순 자동재생 타이머
+let playTitle = null;
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
 /* ============ 보드 렌더 ============ */
 const boardEl = document.getElementById('board');
 const PIECE = { k:'♚', q:'♛', r:'♜', b:'♝', n:'♞', p:'♟' };
 
-function renderBoard(fen, fromTo, badge) {
+function renderBoard(fen, fromTo, badge, arrow) {
   boardEl.innerHTML = '';
-  const arr = new Chess(fen).board(); // [rank8..rank1][fileA..H]
-  const ranks = flipped ? [...Array(8).keys()] : [...Array(8).keys()].reverse(); // row index of arr (0=rank8)
-  // We iterate display rows top->bottom
-  const rows = flipped ? [...Array(8).keys()].reverse() : [...Array(8).keys()]; // arr index per display row
+  const pos = new Chess(fen);
+  const arr = pos.board(); // [rank8..rank1][fileA..H]
+  const rows = flipped ? [...Array(8).keys()].reverse() : [...Array(8).keys()];
   const cols = flipped ? [...Array(8).keys()].reverse() : [...Array(8).keys()];
   for (const r of rows) {
     for (const c of cols) {
@@ -272,8 +319,15 @@ function renderBoard(fen, fromTo, badge) {
           }
         }
       }
+      // 선택/합법수 표시
+      if (selectedSq === name) sq.classList.add('sel');
+      if (legalTargets.has(name)) {
+        const marker = document.createElement('div');
+        marker.className = p ? 'ring' : 'dot';
+        sq.appendChild(marker);
+      }
       // coordinates on edge squares
-      const lastRow = flipped ? r === 7 : r === 0; // bottom display row
+      const lastRow = flipped ? r === 7 : r === 0;
       const firstCol = flipped ? c === 7 : c === 0;
       if (lastRow) {
         const co = document.createElement('span');
@@ -290,12 +344,40 @@ function renderBoard(fen, fromTo, badge) {
       boardEl.appendChild(sq);
     }
   }
+  if (arrow) drawArrow(arrow);
+}
+
+// 화살표(SVG 오버레이). arrow = {from,to,color}
+function squareCenter(name) {
+  const c = name.charCodeAt(0) - 97;
+  const rank = +name[1];
+  const col = flipped ? 7 - c : c;
+  const row = flipped ? rank - 1 : 8 - rank;
+  return { x: (col + 0.5) * 12.5, y: (row + 0.5) * 12.5 };
+}
+function drawArrow({ from, to, color }) {
+  const a = squareCenter(from), b = squareCenter(to);
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const len = Math.hypot(dx, dy);
+  if (!len) return;
+  const ux = dx / len, uy = dy / len;
+  const sx = a.x + ux * 3.4, sy = a.y + uy * 3.4;       // 시작점 살짝 안쪽
+  const hx = b.x - ux * 4.2, hy = b.y - uy * 4.2;       // 화살촉 시작
+  const px = -uy, py = ux;                              // 수직 벡터
+  const head = `${b.x - ux * 1.2},${b.y - uy * 1.2} ${hx + px * 2.6},${hy + py * 2.6} ${hx - px * 2.6},${hy - py * 2.6}`;
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 100 100');
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.classList.add('arrow');
+  svg.innerHTML = `
+    <line x1="${sx}" y1="${sy}" x2="${hx}" y2="${hy}" stroke="${color}" stroke-width="2.4" stroke-linecap="round" opacity="0.85"/>
+    <polygon points="${head}" fill="${color}" opacity="0.85"/>`;
+  boardEl.appendChild(svg);
 }
 
 /* ============ 평가바 ============ */
 function mateToCp(mate) { return mate > 0 ? 100000 - mate * 100 : -100000 - mate * 100; }
 function cpToWhite(idx) {
-  // scores[idx]는 해당 위치에서 둘 쪽 관점. 백 관점으로 변환
   if (scores[idx] === undefined || scores[idx] === null) return null;
   const sideW = fens[idx].split(' ')[1] === 'w';
   return sideW ? scores[idx] : -scores[idx];
@@ -309,19 +391,18 @@ function fmtEval(cpWhite) {
   const v = (cpWhite / 100).toFixed(1);
   return (cpWhite > 0 ? '+' : '') + v;
 }
-function updateEvalBar(idx) {
-  const cp = cpToWhite(idx);
+function setEvalBar(cpWhite) {
   const whiteEl = document.getElementById('evalWhite');
   const topEl = document.getElementById('evalTop');
   const botEl = document.getElementById('evalBot');
-  if (cp === null) { whiteEl.style.height = '50%'; topEl.textContent=''; botEl.textContent=''; return; }
-  // sigmoid -> 백 우세 비율
-  const pct = 1 / (1 + Math.exp(-0.004 * cp)); // 0..1 백 관점
+  if (cpWhite === null) { whiteEl.style.height = '50%'; topEl.textContent = ''; botEl.textContent = ''; return; }
+  const pct = 1 / (1 + Math.exp(-0.004 * cpWhite));
   whiteEl.style.height = (pct * 100).toFixed(1) + '%';
-  const txt = fmtEval(cp);
-  if (cp >= 0) { botEl.textContent = txt; topEl.textContent = ''; }
+  const txt = fmtEval(cpWhite);
+  if (cpWhite >= 0) { botEl.textContent = txt; topEl.textContent = ''; }
   else { topEl.textContent = txt; botEl.textContent = ''; }
 }
+function updateEvalBar(idx) { setEvalBar(cpToWhite(idx)); }
 
 /* ============ 분류 ============ */
 const CLASS = {
@@ -346,16 +427,40 @@ function moveAccuracy(beforeWin, afterWin) {
   return Math.max(0, Math.min(100, a));
 }
 
+/* ============ 유틸: uci→SAN ============ */
+function uciToSan(fen, uci) {
+  try {
+    const t = new Chess(fen);
+    const mv = t.move({ from: uci.slice(0,2), to: uci.slice(2,4), promotion: uci.slice(4) || undefined });
+    return mv ? mv.san : null;
+  } catch (_) { return null; }
+}
+// PV(uci 배열)를 수번호 붙은 SAN 문자열로
+function lineToSan(fen, uciList, maxPly = 6) {
+  if (!uciList || !uciList.length) return '';
+  const t = new Chess(fen);
+  const parts = [];
+  for (let i = 0; i < Math.min(uciList.length, maxPly); i++) {
+    const u = uciList[i];
+    let mv;
+    try { mv = t.move({ from: u.slice(0,2), to: u.slice(2,4), promotion: u.slice(4) || undefined }); } catch (_) { break; }
+    if (!mv) break;
+    const num = Math.ceil((t.moveNumber() * 2 - (t.turn() === 'w' ? 2 : 1)) / 2);
+    if (mv.color === 'w') parts.push(`${num}.${mv.san}`);
+    else parts.push(i === 0 ? `${num}...${mv.san}` : mv.san);
+  }
+  return parts.join(' ');
+}
+
 /* ============ PGN 불러오기 ============ */
-// PGN 앞뒤에 붙은 군더더기(한글 설명, 공유 문구 등)를 제거
 function cleanPgn(raw) {
   let s = raw.replace(/\r/g, '').trim();
-  const tagIdx = s.indexOf('[');                 // 헤더 시작
-  const moveIdx = s.search(/\d+\s*\.\s*\S/);      // 첫 수 번호(예: "1.")
+  const tagIdx = s.indexOf('[');
+  const moveIdx = s.search(/\d+\s*\.\s*\S/);
   if (tagIdx >= 0 && (moveIdx < 0 || tagIdx <= moveIdx)) {
-    s = s.slice(tagIdx);                          // 헤더가 있으면 '['부터
+    s = s.slice(tagIdx);
   } else if (moveIdx >= 0) {
-    s = s.slice(moveIdx);                         // 헤더 없으면 첫 수부터
+    s = s.slice(moveIdx);
   }
   return s;
 }
@@ -371,20 +476,23 @@ function loadPgn(pgn, silent = false) {
   }
   movesV = g.history({ verbose: true });
   if (movesV.length === 0) { if (!silent) alert('수가 없는 PGN입니다.'); return false; }
+  leaveVarSilent();
   game = g;
   fens = [movesV[0].before];
   for (const m of movesV) fens.push(m.after);
   scores = new Array(fens.length).fill(null);
   bestmoves = new Array(fens.length).fill(null);
+  pvs = new Array(fens.length).fill(null);
   pliesAnno = new Array(movesV.length).fill(null);
   analyzed = false;
   cur = 0;
   document.getElementById('summaryCard').classList.add('hidden');
-  document.getElementById('btnAnalyze').disabled = false; // 게임이 로드되면 활성화(엔진은 분석 시 대기)
+  document.getElementById('btnAnalyze').disabled = false;
   renderPlayers(g.header());
   renderMoves();
   goTo(0);
-  document.querySelector('#moveInfo .status') && (document.querySelector('#moveInfo .status').textContent = `${movesV.length}수 로드됨 · “분석 시작”을 누르세요`);
+  const st = document.querySelector('#moveInfo .status');
+  if (st) st.textContent = `${movesV.length}수 로드됨 · “분석 시작”을 누르세요`;
   return true;
 }
 
@@ -416,7 +524,7 @@ function renderMoves() {
 function makePly(i) {
   const ply = document.createElement('span');
   ply.className = 'ply';
-  ply.dataset.ply = i + 1; // 위치 인덱스(=수 다음 위치)
+  ply.dataset.ply = i + 1;
   const san = document.createElement('span');
   san.textContent = movesV[i].san;
   ply.appendChild(san);
@@ -441,7 +549,11 @@ function highlightActivePly() {
 
 /* ============ 네비게이션 ============ */
 function goTo(idx) {
+  if (mode === 'var') leaveVarSilent();
   cur = Math.max(0, Math.min(fens.length - 1, idx));
+  renderMain();
+}
+function renderMain() {
   const fen = fens[cur];
   let fromTo = null, badge = null;
   if (cur > 0) {
@@ -450,10 +562,23 @@ function goTo(idx) {
     const anno = pliesAnno[cur - 1];
     if (anno) badge = { glyph: CLASS[anno.cls].glyph, color: getColor(anno.cls), label: CLASS[anno.cls].label };
   }
-  renderBoard(fen, fromTo, badge);
+  // 분석 완료 시 현재 위치의 베스트무브 화살표(초록)
+  let arrow = null;
+  if (analyzed && bestmoves[cur]) {
+    arrow = { from: bestmoves[cur].slice(0,2), to: bestmoves[cur].slice(2,4), color: '#95bb4a' };
+  }
+  renderBoard(fen, fromTo, badge, arrow);
   updateEvalBar(cur);
   highlightActivePly();
   renderMoveInfo();
+}
+function renderCurrent() {
+  if (mode === 'var') {
+    const last = varMoves[varMoves.length - 1];
+    renderBoard(varChess.fen(), last ? { from: last.from, to: last.to } : null, null, varArrow);
+  } else {
+    renderMain();
+  }
 }
 function getColor(cls) {
   const map = { best:'#95bb4a', excellent:'#96bc4b', good:'#a3b85c', inaccuracy:'#f0c15c', mistake:'#e8954a', blunder:'#d3554f' };
@@ -471,24 +596,200 @@ function renderMoveInfo() {
   const anno = pliesAnno[cur - 1];
   const who = m.color === 'w' ? '⚪' : '⚫';
   let html = `<b>${who} ${Math.ceil(cur/2)}. ${m.san}</b>`;
+  const bad = anno && ['inaccuracy','mistake','blunder'].includes(anno.cls);
   if (anno) {
     const c = CLASS[anno.cls];
     html += ` &nbsp;<span style="color:${getColor(anno.cls)};font-weight:700">${c.glyph} ${c.label}</span>`;
     if (anno.cpl > 0 && anno.cls !== 'best') html += ` <span style="color:var(--muted)">(−${(anno.cpl/100).toFixed(2)})</span>`;
   }
+  if (bad) {
+    const evB = fmtEval(cpToWhite(cur - 1)), evA = fmtEval(cpToWhite(cur));
+    html += `<div style="margin-top:4px;font-size:12px;color:var(--muted)">평가 ${evB} → <b style="color:${getColor(anno.cls)}">${evA}</b></div>`;
+    html += `<div class="row" style="margin-top:8px">
+      <button class="mini" id="btnWhy" ${pvs[cur] ? '' : 'disabled'}>▶ 왜 나쁜가? 응징 수순</button>
+      <button class="mini" id="btnBestLine" ${pvs[cur-1] ? '' : 'disabled'}>★ 최선 수순 보기</button>
+    </div>`;
+  }
   el.innerHTML = html;
-  // 베스트무브 제안 (이 수를 두기 직전 위치의 베스트)
+  if (bad) {
+    const why = document.getElementById('btnWhy');
+    if (why && pvs[cur]) why.onclick = () => playLine(cur, pvs[cur], '▶ 응징 수순 — 이 수를 두면 이렇게 당합니다');
+    const bb = document.getElementById('btnBestLine');
+    if (bb && pvs[cur-1]) bb.onclick = () => playLine(cur - 1, pvs[cur-1], '★ 최선 수순 — 이렇게 뒀어야 합니다');
+  }
+  // 더 나은 수 + 이어지는 수순
   if (anno && bestmoves[cur - 1] && anno.cls !== 'best') {
-    bl.innerHTML = `더 나은 수: <b>${anno.betterSan || uciPretty(bestmoves[cur-1])}</b>`;
+    let s = `더 나은 수: <b>${anno.betterSan || bestmoves[cur-1]}</b>`;
+    const line = lineToSan(fens[cur-1], pvs[cur-1], 6);
+    if (line) s += ` <span style="color:var(--muted)">· 수순: ${line}</span>`;
+    bl.innerHTML = s;
   } else {
     bl.innerHTML = '';
   }
 }
-function uciPretty(uci) { return uci ? uci.slice(0,2) + '→' + uci.slice(2,4) : ''; }
+
+/* ============ 변화수(분기) ============ */
+function enterVariation() {
+  mode = 'var';
+  branchPly = cur;
+  varChess = new Chess(fens[cur]);
+  varMoves = [];
+  varArrow = null;
+  varEvalText = '';
+}
+function leaveVarSilent() {
+  stopLine(false);
+  mode = 'main';
+  varChess = null;
+  varMoves = [];
+  selectedSq = null;
+  legalTargets = new Set();
+  varArrow = null;
+  varEvalText = '';
+  document.getElementById('varBanner').classList.add('hidden');
+}
+function exitVariation() {
+  const b = branchPly;
+  leaveVarSilent();
+  goTo(b);
+}
+function undoVar() {
+  if (mode !== 'var') return;
+  if (varMoves.length <= 1) { exitVariation(); return; }
+  varChess.undo();
+  varMoves.pop();
+  selectedSq = null; legalTargets = new Set();
+  varArrow = null;
+  renderCurrent();
+  updateVarBanner();
+  evalVarPosition();
+}
+function updateVarBanner() {
+  const el = document.getElementById('varBanner');
+  if (mode !== 'var') { el.classList.add('hidden'); return; }
+  el.classList.remove('hidden');
+  const t = document.getElementById('varTitle');
+  const at = branchPly === 0 ? '시작 위치' : `${Math.ceil(branchPly/2)}수(${branchPly % 2 ? '백' : '흑'})`;
+  t.innerHTML = playTitle
+    ? `<b>${playTitle}</b>`
+    : `🔀 <b>직접 분석 중</b> <span style="color:var(--muted)">· ${at}에서 분기</span>`;
+  let line = lineToSan(fens[branchPly], varMoves.map(m => m.from + m.to + (m.promotion || '')), 40);
+  document.getElementById('varLine').innerHTML =
+    (line ? line : '<span style="color:var(--muted)">수를 두어 보세요</span>') +
+    (varEvalText ? ` &nbsp;<span style="color:var(--accent);font-weight:600">${varEvalText}</span>` : '');
+  document.getElementById('btnVarStop').classList.toggle('hidden', !playTimer);
+}
+
+// 변화수 위치 실시간 평가 (빠른 깊이)
+async function evalVarPosition() {
+  if (mode !== 'var') return;
+  if (varChess.isGameOver()) {
+    if (varChess.isCheckmate()) {
+      setEvalBar(varChess.turn() === 'w' ? -100000 : 100000);
+      varEvalText = '체크메이트!';
+    } else { setEvalBar(0); varEvalText = '무승부 상태'; }
+    updateVarBanner();
+    return;
+  }
+  if (!engineReady || analysisRunning) {
+    varEvalText = analysisRunning ? '(전체 분석 중 — 평가 대기)' : '';
+    updateVarBanner();
+    return;
+  }
+  const fen = varChess.fen();
+  const token = ++varEvalToken;
+  varEvalText = '평가 중…';
+  updateVarBanner();
+  const res = await safeAnalyze(fen, 11);
+  if (token !== varEvalToken || mode !== 'var' || varChess.fen() !== fen) return; // 무효(이미 다른 수 둠)
+  const cpW = fen.split(' ')[1] === 'w' ? res.score : -res.score;
+  setEvalBar(cpW);
+  varEvalText = `평가 ${fmtEval(cpW)}`;
+  if (res.bestmove) {
+    varArrow = { from: res.bestmove.slice(0,2), to: res.bestmove.slice(2,4), color: '#4a90d9' };
+    const san = uciToSan(fen, res.bestmove);
+    if (san) varEvalText += ` · 엔진 응수 ${san}`;
+  }
+  renderCurrent();
+  updateVarBanner();
+}
+
+/* ============ 수순 자동재생 (응징/최선 수순) ============ */
+function playLine(startIdx, uciList, title) {
+  if (!uciList || !uciList.length) return;
+  stopLine(false);
+  if (mode === 'var') leaveVarSilent();
+  goTo(startIdx);
+  enterVariation();
+  playTitle = title;
+  updateVarBanner();
+  let i = 0;
+  const maxPly = Math.min(uciList.length, 10);
+  const step = () => {
+    if (mode !== 'var' || i >= maxPly) { stopLine(true); return; }
+    const u = uciList[i++];
+    let mv = null;
+    try { mv = varChess.move({ from: u.slice(0,2), to: u.slice(2,4), promotion: u.slice(4) || undefined }); } catch (_) {}
+    if (!mv) { stopLine(true); return; }
+    varMoves.push(mv);
+    renderCurrent();
+    updateVarBanner();
+  };
+  step(); // 첫 수 즉시
+  playTimer = setInterval(step, 900);
+}
+function stopLine(evaluate) {
+  if (playTimer) { clearInterval(playTimer); playTimer = null; }
+  playTitle = null;
+  if (mode === 'var') {
+    updateVarBanner();
+    if (evaluate) evalVarPosition();
+  }
+}
+
+/* ============ 보드 탭 입력 ============ */
+boardEl.addEventListener('click', e => {
+  const sq = e.target.closest('.sq');
+  if (!sq) return;
+  onSquareTap(sq.dataset.square);
+});
+function onSquareTap(name) {
+  if (!fens.length) return; // 게임 로드 전
+  if (playTimer) stopLine(false); // 재생 중 탭 → 정지하고 직접 조작
+  const chess = mode === 'var' ? varChess : new Chess(fens[cur]);
+  if (selectedSq && legalTargets.has(name)) { makeUserMove(selectedSq, name); return; }
+  const p = chess.get(name);
+  if (p && p.color === chess.turn()) {
+    selectedSq = name;
+    legalTargets = new Set(chess.moves({ square: name, verbose: true }).map(m => m.to));
+  } else {
+    selectedSq = null;
+    legalTargets = new Set();
+  }
+  renderCurrent();
+}
+function makeUserMove(from, to) {
+  if (mode === 'main') enterVariation();
+  const piece = varChess.get(from);
+  let promotion;
+  if (piece && piece.type === 'p' && (to[1] === '8' || to[1] === '1')) promotion = 'q'; // 자동 퀸 승격
+  let mv = null;
+  try { mv = varChess.move({ from, to, promotion }); } catch (_) {}
+  selectedSq = null;
+  legalTargets = new Set();
+  if (!mv) { renderCurrent(); return; }
+  varMoves.push(mv);
+  varArrow = null;
+  renderCurrent();
+  updateVarBanner();
+  evalVarPosition();
+}
 
 /* ============ Stockfish 엔진 ============ */
 let engine = null;
 let engineReady = false;
+let engineBusy = false;
+let analysisRunning = false;
 const statusEl = document.getElementById('engineStatus');
 
 function initEngine() {
@@ -500,7 +801,7 @@ function initEngine() {
     statusEl.textContent = '엔진 로드 실패: ' + e.message + ' — 로컬 서버(예: python -m http.server)로 실행해 보세요.';
     return;
   }
-  engine.onerror = (e) => {
+  engine.onerror = () => {
     statusEl.textContent = '엔진 오류. 인터넷 연결 또는 로컬 서버 실행을 확인하세요.';
   };
   engine.onmessage = onEngineMessage;
@@ -509,8 +810,8 @@ function initEngine() {
 
 let resolveReady = null;
 let curResolve = null;
-let lastScore = null;   // {cp, mate} 둘 쪽 관점
-let lastDepth = 0;
+let lastScore = null;
+let lastPv = null;
 
 function send(cmd) { engine.postMessage(cmd); }
 
@@ -527,20 +828,20 @@ function onEngineMessage(e) {
     return;
   }
   if (line.startsWith('info')) {
-    const dm = line.match(/ depth (\d+)/);
     const sc = line.match(/score (cp|mate) (-?\d+)/);
-    if (dm) lastDepth = +dm[1];
     if (sc) {
       if (sc[1] === 'cp') lastScore = { cp: +sc[2], mate: null };
       else lastScore = { cp: mateToCp(+sc[2]), mate: +sc[2] };
     }
+    const pm = line.match(/ pv (.+)$/);
+    if (pm) lastPv = pm[1].trim().split(/\s+/);
     return;
   }
   if (line.startsWith('bestmove')) {
     const bm = line.split(' ')[1];
     if (curResolve) {
       const r = curResolve; curResolve = null;
-      r({ score: lastScore ? lastScore.cp : 0, bestmove: bm });
+      r({ score: lastScore ? lastScore.cp : 0, bestmove: bm && bm !== '(none)' ? bm : null, pv: lastPv });
     }
     return;
   }
@@ -551,26 +852,31 @@ function analyzePosition(fen, depth) {
   return new Promise(resolve => {
     let done = false;
     curResolve = (v) => { if (done) return; done = true; clearTimeout(t); resolve(v); };
-    lastScore = null; lastDepth = 0;
-    // 엔진이 bestmove를 안 주는 경우(드물게) 대비한 타임아웃
+    lastScore = null; lastPv = null;
     const t = setTimeout(() => {
       const r = curResolve; curResolve = null;
-      r({ score: lastScore ? lastScore.cp : 0, bestmove: null });
+      if (r) r({ score: lastScore ? lastScore.cp : 0, bestmove: null, pv: lastPv });
     }, 15000);
     send('position fen ' + fen);
     send('go depth ' + depth);
   });
 }
+// 엔진 호출 직렬화 (전체 분석과 변화수 평가가 겹치지 않게)
+async function safeAnalyze(fen, depth) {
+  while (engineBusy) await sleep(80);
+  engineBusy = true;
+  try { return await analyzePosition(fen, depth); }
+  finally { engineBusy = false; }
+}
 
 /* ============ 분석 실행 ============ */
 async function runAnalysis() {
   if (!movesV.length) { alert('먼저 PGN을 불러오세요.'); return; }
-  // 엔진이 아직 준비 안 됐으면 대기
   if (!engineReady) {
     if (!engine) { alert('체스 엔진을 불러오지 못했습니다. 인터넷 연결을 확인하거나 로컬 서버로 실행하세요.'); return; }
     statusEl.textContent = '엔진 로딩 대기 중… (잠시 후 자동 시작)';
     let waited = 0;
-    while (!engineReady && waited < 30000) { await new Promise(r => setTimeout(r, 300)); waited += 300; }
+    while (!engineReady && waited < 30000) { await sleep(300); waited += 300; }
     if (!engineReady) { statusEl.textContent = '엔진 로딩 실패. 새로고침하거나 로컬 서버로 실행하세요.'; return; }
   }
   const depth = +document.getElementById('depth').value;
@@ -579,6 +885,7 @@ async function runAnalysis() {
   prog.classList.add('show');
   document.getElementById('btnAnalyze').disabled = true;
   document.getElementById('btnLoad').disabled = true;
+  analysisRunning = true;
 
   send('ucinewgame');
   await ready();
@@ -587,51 +894,44 @@ async function runAnalysis() {
   for (let i = 0; i < total; i++) {
     statusEl.textContent = `분석 중… ${i + 1}/${total} (깊이 ${depth})`;
     bar.style.width = ((i / total) * 100).toFixed(1) + '%';
-    // 종료 위치(체크메이트/무승부)는 엔진이 bestmove를 안 주므로 직접 처리
     const pos = new Chess(fens[i]);
     if (pos.isGameOver()) {
-      scores[i] = pos.isCheckmate() ? -100000 : 0; // 둘 쪽이 메이트당함 → 매우 불리
+      scores[i] = pos.isCheckmate() ? -100000 : 0;
       bestmoves[i] = null;
+      pvs[i] = null;
     } else {
-      const res = await analyzePosition(fens[i], depth);
-      scores[i] = res.score;          // 둘 쪽 관점
+      const res = await safeAnalyze(fens[i], depth);
+      scores[i] = res.score;
       bestmoves[i] = res.bestmove;
+      pvs[i] = res.pv;
     }
-    // 진행되는 동안 평가바 갱신(현재 위치면)
-    if (i === cur) updateEvalBar(cur);
+    if (i === cur && mode === 'main') updateEvalBar(cur);
   }
   bar.style.width = '100%';
 
-  // 분류 계산
   for (let i = 0; i < movesV.length; i++) {
-    const before = scores[i];            // 두는 쪽 관점
-    const after = -scores[i + 1];        // 다음 위치는 상대 관점 → 부호 반전
+    const before = scores[i];
+    const after = -scores[i + 1];
     const cpl = Math.max(0, before - after);
     const played = movesV[i].from + movesV[i].to + (movesV[i].promotion || '');
     const isBest = bestmoves[i] && bestmoves[i] === played;
     const cls = classify(cpl, isBest);
-    // 더 나은 수의 SAN 계산
     let betterSan = null;
-    if (!isBest && bestmoves[i]) {
-      try {
-        const tmp = new Chess(fens[i]);
-        const mv = tmp.move({ from: bestmoves[i].slice(0,2), to: bestmoves[i].slice(2,4), promotion: bestmoves[i].slice(4) || undefined });
-        if (mv) betterSan = mv.san;
-      } catch (_) {}
-    }
+    if (!isBest && bestmoves[i]) betterSan = uciToSan(fens[i], bestmoves[i]);
     const bWin = winPct(before), aWin = winPct(after);
     const acc = moveAccuracy(bWin, aWin);
     pliesAnno[i] = { cls, cpl, betterSan, acc, color: movesV[i].color };
   }
 
   analyzed = true;
+  analysisRunning = false;
   prog.classList.remove('show');
   document.getElementById('btnAnalyze').disabled = false;
   document.getElementById('btnLoad').disabled = false;
-  statusEl.textContent = '분석 완료 ✓';
+  statusEl.textContent = '분석 완료 ✓ — 나쁜 수를 클릭하면 “왜 나쁜가?” 버튼이 나옵니다';
   renderMoves();
   renderSummary();
-  goTo(cur);
+  if (mode === 'main') goTo(cur);
 }
 
 /* ============ 요약 ============ */
@@ -666,7 +966,6 @@ function countRow(label, n, color) {
 /* ============ 이벤트 ============ */
 const pgnInput = document.getElementById('pgnInput');
 document.getElementById('btnLoad').onclick = () => loadPgn(pgnInput.value);
-// 붙여넣기/입력 시 자동 불러오기 (오류는 조용히 무시)
 let loadTimer = null, lastLoaded = '';
 function autoLoad() {
   clearTimeout(loadTimer);
@@ -678,13 +977,21 @@ function autoLoad() {
 pgnInput.addEventListener('input', autoLoad);
 pgnInput.addEventListener('paste', () => setTimeout(autoLoad, 0));
 document.getElementById('btnAnalyze').onclick = runAnalysis;
-document.getElementById('btnFlip').onclick = () => { flipped = !flipped; goTo(cur); };
+document.getElementById('btnFlip').onclick = () => { flipped = !flipped; renderCurrent(); };
 document.getElementById('btnFirst').onclick = () => goTo(0);
-document.getElementById('btnPrev').onclick = () => goTo(cur - 1);
-document.getElementById('btnNext').onclick = () => goTo(cur + 1);
+document.getElementById('btnPrev').onclick = () => { if (mode === 'var') undoVar(); else goTo(cur - 1); };
+document.getElementById('btnNext').onclick = () => { if (mode === 'main') goTo(cur + 1); };
 document.getElementById('btnLast').onclick = () => goTo(fens.length - 1);
+document.getElementById('btnVarBack').onclick = exitVariation;
+document.getElementById('btnVarUndo').onclick = undoVar;
+document.getElementById('btnVarStop').onclick = () => stopLine(true);
 document.addEventListener('keydown', e => {
-  if (e.target.tagName === 'TEXTAREA') return;
+  if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+  if (mode === 'var') {
+    if (e.key === 'ArrowLeft') undoVar();
+    if (e.key === 'Escape') exitVariation();
+    return;
+  }
   if (e.key === 'ArrowLeft') goTo(cur - 1);
   if (e.key === 'ArrowRight') goTo(cur + 1);
   if (e.key === 'ArrowUp') goTo(0);
@@ -716,7 +1023,7 @@ document.getElementById('btnSample').onclick = () => {
 };
 
 /* ============ 시작 ============ */
-renderBoard(new Chess().fen(), null, null);
+renderBoard(new Chess().fen(), null, null, null);
 initEngine();
 </script>
 </body>
